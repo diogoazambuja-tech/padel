@@ -1,0 +1,49 @@
+name: Backup Supabase
+
+# Backup semanal da base de dados (plano Free não tem backups automáticos).
+# Corre às quartas-feiras às 10:00 UTC (10:00 em Portugal no inverno, 11:00 no
+# verão — o cron do GitHub é sempre UTC e não acompanha o horário de verão).
+# Também pode ser lançado à mão no separador Actions ("Run workflow").
+on:
+  schedule:
+    - cron: '0 10 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Exportar tabelas do Supabase
+        env:
+          SUPABASE_URL: https://tfwkxqrjixxnnybdqkoy.supabase.co
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Falta o secret SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+          dir="backups/$(date -u +%F)"
+          mkdir -p "$dir"
+          for t in players games campos live_games; do
+            curl -sf "$SUPABASE_URL/rest/v1/$t?select=*" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_KEY" \
+              -o "$dir/$t.json"
+            # valida que é JSON (um array) antes de aceitar o ficheiro
+            jq -e 'type=="array"' "$dir/$t.json" >/dev/null
+            echo "$t: $(jq length "$dir/$t.json") registos"
+          done
+
+      - name: Guardar no repositório
+        run: |
+          git config user.name "backup-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add backups
+          git diff --cached --quiet && { echo "Sem alterações desde o último backup"; exit 0; }
+          git commit -m "Backup Supabase $(date -u +%F)"
+          git push
