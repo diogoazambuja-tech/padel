@@ -38,11 +38,21 @@ jobs:
             echo "$t: $(jq length "$dir/$t.json") registos"
           done
 
+      - name: Rotação — manter só as 4 cópias mais recentes
+        run: |
+          cd backups
+          # pastas com nome de data ordenam cronologicamente; apaga as que
+          # excedem as 4 mais recentes (continuam no histórico do git)
+          ls -d */ 2>/dev/null | sort | head -n -4 | while read -r old; do
+            echo "A apagar backup antigo: $old"
+            rm -rf "$old"
+          done
+
       - name: Guardar no repositório
         run: |
           git config user.name "backup-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add backups
+          git add --all backups
           git diff --cached --quiet && { echo "Sem alterações desde o último backup"; exit 0; }
           git commit -m "Backup Supabase $(date -u +%F)"
           git push
