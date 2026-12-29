@@ -21,12 +21,11 @@ jobs:
       - name: Exportar tabelas do Supabase
         env:
           SUPABASE_URL: https://tfwkxqrjixxnnybdqkoy.supabase.co
-          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          # Chave anon pública por natureza: é a mesma que vai embutida no
+          # JavaScript da app servido pelo Vercel a qualquer visitante.
+          # Pode ser substituída pelo secret SUPABASE_ANON_KEY se existir.
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmd2t4cXJqaXh4bm55YmRxa295Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzODk1NTcsImV4cCI6MjA5NDk2NTU1N30.s9HUS9CGVOPFm2AtvKScDAVZffTToYSDm2gQieKr3BM' }}
         run: |
-          if [ -z "$SUPABASE_KEY" ]; then
-            echo "::error::Falta o secret SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions)"
-            exit 1
-          fi
           dir="backups/$(date -u +%F)"
           mkdir -p "$dir"
           for t in players games campos live_games; do
